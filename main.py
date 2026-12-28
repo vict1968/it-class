@@ -1,9 +1,8 @@
-"""Точка входа проекта."""
+"""Точка входа для локального запуска Flask-сервера (разработка)."""
 
+from app import create_app
 
-def main() -> None:
-    print("Hello, world!")
-
+app = create_app()
 
 if __name__ == "__main__":
-    main()
+    app.run(host="127.0.0.1", port=5000, debug=True)
