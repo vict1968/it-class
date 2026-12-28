@@ -11,7 +11,9 @@
 ## UI and scripts
 
 - Home page has a 3×3 CSS grid of 9 buttons built from `SCRIPTS` in `app/script_catalog.py`; keep exactly 9 entries for a 3×3 layout.
-- Each script is a standalone Python file in `scripts/` run via `sys.executable` with `cwd` = project root, UTF-8 env, 10 s timeout; only whitelisted ids from `script_catalog.py` are allowed (no path traversal).
+- Each script is a standalone bash file in `scripts/*.sh` run via `bash <script>` with `cwd` = project root, 10 s timeout; only whitelisted ids from `script_catalog.py` are allowed (no path traversal).
+- `find_bash()` in `app/__init__.py` resolves bash: `BASH_BIN` env -> on Windows Git Bash (`C:\Program Files\Git\bin\bash.exe`) before `shutil.which("bash")`, because `which` returns the broken WSL stub in `System32`; Docker installs `bash` explicitly.
+- Scripts must stay UTF-8 with LF line endings; keep exactly 9 `.sh` files matching the catalog entries.
 - Frontend JS (`app/static/js/app.js`) POSTs to `/api/run/<id>` and shows output in a modal (`#output-modal`); all text is inserted with `textContent`.
 
 ## Authentication (Apache layer)

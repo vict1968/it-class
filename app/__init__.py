@@ -1,6 +1,7 @@
 import os
+import shutil
 import subprocess
-import sys
+from pathlib import Path
 
 from flask import Flask, jsonify, render_template
 
@@ -11,6 +12,34 @@ from .script_catalog import (
     SCRIPTS_DIR,
     SCRIPT_TIMEOUT_SECONDS,
 )
+
+
+def find_bash() -> str | None:
+    candidates = []
+    env_bash = os.environ.get("BASH_BIN")
+    if env_bash:
+        candidates.append(env_bash)
+
+    if os.name == "nt":
+        # Prefer Git Bash over the WSL stub in System32 (which fails without a distro).
+        candidates.extend(
+            [
+                r"C:\Program Files\Git\bin\bash.exe",
+                r"C:\Program Files\Git\usr\bin\bash.exe",
+            ]
+        )
+
+    found = shutil.which("bash")
+    if found and found not in candidates:
+        candidates.append(found)
+
+    if os.name == "nt":
+        candidates.append(r"C:\Windows\System32\bash.exe")
+
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return candidate
+    return None
 
 
 def create_app() -> Flask:
@@ -37,20 +66,26 @@ def create_app() -> Flask:
                 output=f"Файл скрипта не найден: scripts/{script['file']}",
             ), 404
 
-        env = os.environ.copy()
-        env["PYTHONUTF8"] = "1"
-        env["PYTHONIOENCODING"] = "utf-8"
+        bash_path = find_bash()
+        if bash_path is None:
+            return jsonify(
+                ok=False,
+                output=(
+                    "Bash не найден. Установите bash или задайте переменную "
+                    "окружения BASH_BIN с путём к исполняемому файлу."
+                ),
+            ), 500
 
         try:
             completed = subprocess.run(
-                [sys.executable, str(script_path)],
+                [bash_path, str(script_path)],
                 cwd=BASE_DIR,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
                 timeout=SCRIPT_TIMEOUT_SECONDS,
-                env=env,
+                env=os.environ.copy(),
             )
         except subprocess.TimeoutExpired:
             return jsonify(
