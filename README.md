@@ -1,6 +1,8 @@
 # it-class
 
-Веб-проект на Python (Flask), размещаемый под веб-сервером Apache (mod_wsgi) в Docker.
+Веб-проект на Python (Flask), размещаемый под веб-сервером Apache (mod_wsgi) в Docker с авторизацией пользователей средствами Apache (HTTP Basic Auth).
+
+На главной странице — заголовок и сетка 3×3 с кнопками. Каждая кнопка запускает свой скрипт на сервере, а результат выводится во всплывающем окне.
 
 ## Требования
 
@@ -11,15 +13,21 @@
 
 ```text
 app/
-  __init__.py          # фабрика приложения create_app() и маршруты
-  templates/index.html # HTML-шаблоны
-  static/css/          # статические файлы (CSS)
-wsgi.py                # WSGI-точка входа для Apache mod_wsgi (переменная application)
-main.py                # локальный запуск Flask-сервера для разработки
-Dockerfile             # образ: Python 3.11 + Apache 2.4 + mod_wsgi
-docker/apache.conf     # конфигурация виртуального хоста Apache
-docker-compose.yml     # запуск контейнера
-requirements.txt       # зависимости Python
+  __init__.py             # фабрика create_app(), маршруты /, /health, /api/run/<id>
+  script_catalog.py       # список 9 скриптов (id, название, файл)
+  templates/index.html    # страница с сеткой 3×3 и модальным окном вывода
+  static/css/style.css    # стили страницы и сетки
+  static/js/app.js        # запуск скрипта по кнопке и показ вывода
+scripts/                  # 9 исполняемых Python-скриптов (01_hello.py ... 09_json_output.py)
+wsgi.py                   # WSGI-точка входа для Apache mod_wsgi (переменная application)
+main.py                   # локальный запуск Flask-сервера для разработки
+docker/apache.conf        # виртуальный хост Apache + Basic Auth
+docker/entrypoint.sh      # генерация .htpasswd из переменных окружения при старте
+docker/healthcheck.py     # healthcheck контейнера с Basic Auth
+Dockerfile                # образ: Python 3.11 + Apache 2.4 + mod_wsgi
+docker-compose.yml        # запуск контейнера
+requirements.txt          # зависимости Python
+.env.example              # пример переменных окружения
 ```
 
 ## Локальный запуск (разработка)
@@ -49,9 +57,9 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 .\.venv\Scripts\python.exe main.py
 ```
 
-Сайт будет доступен по адресу http://127.0.0.1:5000 (проверка состояния — http://127.0.0.1:5000/health).
+Сайт будет доступен по адресу http://127.0.0.1:5000. В локальном режиме разработки авторизация Apache не действует — она включается только в Docker-контейнере под Apache.
 
-## Запуск в Docker (Apache + mod_wsgi)
+## Запуск в Docker (Apache + mod_wsgi + авторизация)
 
 Сборка образа и запуск:
 
@@ -61,13 +69,40 @@ docker compose up -d --build
 
 Сайт будет доступен по адресу http://localhost:8080. Внутри контейнера Apache слушает порт 80.
 
-- Изменить внешний порт: задайте переменную `APP_PORT`, например `$env:APP_PORT=80; docker compose up -d`.
+### Авторизация
+
+Доступ ко всем страницам, статике и API закрыт HTTP Basic Auth Apache (`AuthUserFile /etc/apache2/.htpasswd`). Файл `.htpasswd` создаётся при старте контейнера из переменных окружения.
+
+По умолчанию (если переменные не заданы):
+
+- логин: `admin`
+- пароль: `changeme`
+
+Чтобы задать свои данные, скопируйте `.env.example` в `.env` и измените значения, затем пересоздайте контейнер:
+
+```powershell
+Copy-Item .env.example .env
+# отредактируйте .env: APP_PORT, BASIC_AUTH_USER, BASIC_AUTH_PASSWORD
+docker compose up -d --build
+```
+
+Файл `.env` добавлен в `.gitignore`. Для реального сайта используйте HTTPS, так как Basic Auth передаёт пароль в Base64.
+
+### Полезные команды
+
+- Изменить внешний порт: переменная `APP_PORT` в `.env` или `$env:APP_PORT=80; docker compose up -d`.
 - Логи: `docker compose logs -f web`
 - Статус и healthcheck (`/health`): `docker compose ps`
 - Остановка: `docker compose down`
 
-После изменения кода, шаблонов или статических файлов образ нужно пересобрать (`docker compose up -d --build`), так как файлы копируются в образ, а не монтируются томом.
+После изменения кода, шаблонов, статики или скриптов образ нужно пересобрать (`docker compose up -d --build`), так как файлы копируются в образ, а не монтируются томом.
+
+## Скрипты
+
+Сетка 3×3 формируется из списка `SCRIPTS` в `app/script_catalog.py` (9 элементов). Кнопка отправляет `POST /api/run/<id>`, backend запускает соответствующий файл из `scripts/` отдельным процессом Python (таймаут 10 с) и возвращает JSON с полем `output`, который показывается в модальном окне.
+
+Чтобы изменить поведение кнопки, отредактируйте соответствующий файл в `scripts/` (или укажите другой файл и название в `app/script_catalog.py`).
 
 ## Зависимости
 
-Все Python-зависимости фиксируются в `requirements.txt`. После добавления или изменения пакетов обновляйте этот файл. `mod_wsgi` в `requirements.txt` не входит: он собирается и устанавливается в Docker-образе (см. `Dockerfile`).
+Все Python-зависимости приложения фиксируются в `requirements.txt`. После добавления или изменения пакетов обновляйте этот файл. `mod_wsgi` в `requirements.txt` не входит: он собирается и устанавливается в Docker-образе (см. `Dockerfile`).

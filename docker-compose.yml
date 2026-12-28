@@ -3,6 +3,9 @@ services:
     build: .
     image: it-class:latest
     container_name: it-class-web
+    environment:
+      BASIC_AUTH_USER: "${BASIC_AUTH_USER:-admin}"
+      BASIC_AUTH_PASSWORD: "${BASIC_AUTH_PASSWORD:-changeme}"
     ports:
       - "${APP_PORT:-8080}:80"
     restart: unless-stopped
