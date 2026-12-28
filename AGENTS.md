@@ -20,4 +20,4 @@
 ## Environment quirk
 
 - `git` is installed but not on `PATH` in non-interactive shells. Use the full path `C:\Program Files\Git\cmd\git.exe` or prepend `C:\Program Files\Git\cmd` to `$env:Path` before running git commands.
-- Git repo is initialized on branch `main`.
+- Git repo is initialized on branch `main`; remote `origin` is `https://github.com/vict1968/it-class.git` (public).
