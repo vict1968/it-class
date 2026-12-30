@@ -20,7 +20,7 @@ cd it-class
 
 ```powershell
 Copy-Item .env.example .env
-# при желании отредактируйте .env: логин, пароль, порты, TLS_SELF_SIGNED, HTTPS_REDIRECT
+# при желании отредактируйте .env: логин, пароль, порты, TLS_SELF_SIGNED, HTTPS_REDIRECT, ZABBIX_UPSTREAM
 docker compose up -d --build
 ```
 

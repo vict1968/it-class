@@ -13,11 +13,13 @@
 
     <main class="page">
         <section class="workspace">
-            <section class="output-panel" aria-label="Вывод скрипта">
-                <div class="output-panel__header">
-                    <h2 id="output-title">Вывод скрипта</h2>
-                </div>
-                <pre class="output-panel__content" id="output-content" aria-live="polite">Нажмите кнопку справа, чтобы выполнить скрипт.</pre>
+            <section class="output-panel" aria-label="Дашборд Zabbix">
+                <iframe
+                    class="dashboard-frame"
+                    src="/index.php?enter=guest&amp;request=zabbix.php%3Faction%3Ddashboard.view%26dashboardid%3D419%26kiosk%3D1"
+                    title="Дашборд Zabbix"
+                    allowfullscreen
+                ></iframe>
             </section>
 
             <aside class="sidebar" aria-label="Скрипты">
@@ -36,6 +38,17 @@
             </aside>
         </section>
     </main>
+
+    <div class="modal" id="output-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal__backdrop" data-close-modal></div>
+        <div class="modal__dialog" tabindex="-1">
+            <div class="modal__header">
+                <h2 id="modal-title">Вывод скрипта</h2>
+                <button type="button" class="modal__close" data-close-modal aria-label="Закрыть">&times;</button>
+            </div>
+            <pre class="modal__output" id="modal-output"></pre>
+        </div>
+    </div>
 
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>

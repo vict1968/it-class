@@ -22,7 +22,12 @@ def test_index_renders_nine_buttons(client):
     html = response.get_data(as_text=True)
     assert "Состояние класса" in html
     assert 'class="workspace"' in html
-    assert 'id="output-content"' in html
+    assert 'class="dashboard-frame"' in html
+    assert (
+        'src="/index.php?enter=guest&amp;request='
+        'zabbix.php%3Faction%3Ddashboard.view%26dashboardid%3D419%26kiosk%3D1"'
+    ) in html
+    assert 'id="output-modal"' in html
     assert html.count('class="script-button"') == 9
     for script in SCRIPTS:
         assert script["title"] in html

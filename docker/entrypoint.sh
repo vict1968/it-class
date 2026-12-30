@@ -16,6 +16,32 @@ fi
 chown root:www-data "$HTPASSWD_FILE"
 chmod 640 "$HTPASSWD_FILE"
 
+ZABBIX_UPSTREAM="${ZABBIX_UPSTREAM:-http://192.168.218.72:8010}"
+ZABBIX_UPSTREAM="${ZABBIX_UPSTREAM%/}"
+if [ -n "$ZABBIX_UPSTREAM" ]; then
+    a2enmod proxy proxy_http rewrite headers substitute filter >/dev/null
+    cat > /etc/apache2/it-class-zabbix-proxy.conf <<EOF
+ProxyPreserveHost On
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/\$
+RewriteCond %{REQUEST_URI} !^/health\$
+RewriteCond %{REQUEST_URI} !^/api/
+RewriteCond %{REQUEST_URI} !^/static/
+RewriteRule ^/(.*)\$ ${ZABBIX_UPSTREAM}/\$1 [P,L,QSA]
+ProxyPassReverse / ${ZABBIX_UPSTREAM}/
+
+<LocationMatch "^(?!/\$|/health\$|/api/|/static/).+">
+    AuthType Basic
+    AuthName "it-class"
+    AuthUserFile /etc/apache2/.htpasswd
+    Require valid-user
+    RequestHeader unset Accept-Encoding
+    AddOutputFilterByType SUBSTITUTE text/html
+    Substitute 's|</head>|<style>.btn-kiosk, .header-kioskmode-controls { display: none !important; }</style></head>|i'
+</LocationMatch>
+EOF
+fi
+
 TLS_DIR="/etc/apache2/ssl"
 TLS_CERT="$TLS_DIR/server.crt"
 TLS_KEY="$TLS_DIR/server.key"

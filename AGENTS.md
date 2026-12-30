@@ -10,13 +10,13 @@
 
 ## UI and scripts
 
-- Home page is titled «Состояние класса» and split horizontally: left output panel takes 3/4 width, right sidebar with 9 buttons stacked vertically takes 1/4 width; buttons are built from `SCRIPTS` in `app/script_catalog.py`, keep exactly 9 entries.
+- Home page is titled «Состояние класса» and split horizontally: left 3/4 width is an `iframe` with the Zabbix dashboard in kiosk mode, logging in as guest and redirecting via `request` using the same-origin URL `/index.php?enter=guest&request=zabbix.php%3Faction%3Ddashboard.view%26dashboardid%3D419%26kiosk%3D1` (served through the Apache Zabbix proxy), right 1/4 sidebar has 9 buttons stacked vertically built from `SCRIPTS` in `app/script_catalog.py`; keep exactly 9 entries.
 - Each script is a standalone bash file in `scripts/*.sh` run via `bash <script>` with `cwd` = project root, 10 s timeout (`SCRIPT_TIMEOUT_SECONDS`); on timeout the whole process group/tree is terminated and JSON with `ok=false` is returned.
 - Scripts receive a minimal allowlisted environment (`build_script_env()`), never `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD`; output is truncated to `SCRIPT_MAX_OUTPUT_CHARS` (20 000 chars).
 - Only whitelisted ids from `script_catalog.py` are allowed (no path traversal).
 - `find_bash()` in `app/__init__.py` resolves bash: `BASH_BIN` env -> on Windows Git Bash (`C:\Program Files\Git\bin\bash.exe`) before `shutil.which("bash")`, because `which` returns the broken WSL stub in `System32`; Docker installs `bash` explicitly.
 - Scripts must stay UTF-8 with LF line endings; keep exactly 9 `.sh` files matching the catalog entries.
-- Frontend JS (`app/static/js/app.js`) POSTs to `/api/run/<id>` with `X-Requested-With: XMLHttpRequest` and shows output in the left panel (`#output-content`, title in `#output-title`); all text is inserted with `textContent`. In-flight requests are aborted on switch; the page auto-reloads every 60 s (`AUTO_REFRESH_MS`).
+- Frontend JS (`app/static/js/app.js`) POSTs to `/api/run/<id>` with `X-Requested-With: XMLHttpRequest` and shows output in the modal (`#output-modal`, `#modal-output`); all text is inserted with `textContent`. Modal traps/restores focus, in-flight requests are aborted on switch/close; the page auto-reloads every 60 s (`AUTO_REFRESH_MS`).
 
 ## Authentication and HTTPS (Apache layer)
 
@@ -24,6 +24,7 @@
 - `docker/entrypoint.sh` regenerates `/etc/apache2/.htpasswd` at container start from `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` (compose defaults: `admin` / `changeme`; override via `.env`).
 - TLS: `docker/apache-ssl.conf` listens on 443. Entrypoint uses mounted `/etc/apache2/ssl/server.crt` + `server.key` if present, otherwise generates a self-signed cert when `TLS_SELF_SIGNED=true` (compose default), enables `ssl` + `it-class-ssl` site, and with `HTTPS_REDIRECT=true` (default) redirects HTTP via generated `it-class-redirect.conf` to `https://<host>:<HTTPS_PUBLIC_PORT>`. `HTTPS_PUBLIC_PORT` comes from `APP_HTTPS_PORT` (default 8443). `TLS_SELF_SIGNED=false` without mounted certs leaves the app HTTP-only.
 - `WSGIDaemonProcess it-class` is defined once in `docker/wsgi.conf` (global conf), not in vhosts; both vhosts reference `WSGIProcessGroup it-class`.
+- Zabbix dashboard proxy: `docker/entrypoint.sh` writes `/etc/apache2/it-class-zabbix-proxy.conf` from `ZABBIX_UPSTREAM` (default `http://192.168.218.72:8010`), enabling `proxy`, `proxy_http`, `rewrite`, `headers`, `substitute`, `filter`. Both vhosts `IncludeOptional` it; every path except `/`, `/health`, `/api/`, `/static/` is reverse-proxied same-origin and protected by Basic Auth via `<LocationMatch>`. The proxy unsets `Accept-Encoding` for upstream and uses `mod_substitute` to inject `<style>.btn-kiosk, .header-kioskmode-controls { display: none !important; }</style>` before `</head>` in proxied HTML. The iframe uses the same-origin guest login URL so the Zabbix session cookie is first-party (otherwise iframe guest login fails with "not logged in") and HTTP Zabbix is not blocked as mixed content on HTTPS pages.
 - Container healthcheck (`docker/healthcheck.py`) sends Basic credentials from env and uses `https://127.0.0.1/health` with an unverified context when the SSL site is enabled, else HTTP; failures print a short message to stderr and exit 1.
 - Do NOT add Flask-side login/session auth unless asked; auth belongs at the Apache layer.
 

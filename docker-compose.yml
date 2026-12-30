@@ -9,6 +9,7 @@ services:
       HTTPS_PUBLIC_PORT: "${APP_HTTPS_PORT:-8443}"
       HTTPS_REDIRECT: "${HTTPS_REDIRECT:-true}"
       TLS_SELF_SIGNED: "${TLS_SELF_SIGNED:-true}"
+      ZABBIX_UPSTREAM: "${ZABBIX_UPSTREAM:-http://192.168.218.72:8010}"
     ports:
       - "${APP_PORT:-8080}:80"
       - "${APP_HTTPS_PORT:-8443}:443"
