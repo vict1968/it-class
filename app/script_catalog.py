@@ -3,6 +3,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = BASE_DIR / "scripts"
 SCRIPT_TIMEOUT_SECONDS = 10
+SCRIPT_MAX_OUTPUT_CHARS = 20_000
 
 SCRIPTS = [
     {"id": "script-1", "title": "Приветствие", "file": "01_hello.sh"},

@@ -1,6 +1,6 @@
 # Как продолжить работу над проектом на другом компьютере
 
-Все файлы проекта (`Dockerfile`, `docker-compose.yml`, `requirements.txt`, `scripts/`, `AGENTS.md`) хранятся в GitHub-репозитории. Не хранятся в репозитории только `.venv` и `.env` — их нужно создать заново.
+Все файлы проекта (`Dockerfile`, `docker-compose.yml`, `requirements.txt`, `scripts/`, `AGENTS.md`) хранятся в GitHub-репозитории. Не хранятся в репозитории только `.venv`, `.env` и сертификаты `certs/` — их нужно создать заново.
 
 ## 1. Клонировать репозиторий
 
@@ -20,12 +20,17 @@ cd it-class
 
 ```powershell
 Copy-Item .env.example .env
-# при желании отредактируйте .env: логин, пароль, порт
+# при желании отредактируйте .env: логин, пароль, порты, TLS_SELF_SIGNED, HTTPS_REDIRECT
 docker compose up -d --build
 ```
 
-Сайт будет доступен по адресу http://localhost:8080.  
+Сайт будет доступен по адресу https://localhost:8443 (самоподписанный сертификат создаётся контейнером автоматически; браузер покажет предупреждение).
+
+HTTP http://localhost:8080 перенаправляет на HTTPS.
+
 Доступ по умолчанию: `admin` / `changeme` (или значения из `.env`).
+
+Для продакшена смонтируйте свой сертификат в `docker-compose.override.yml` (см. раздел «Свой сертификат для продакшена» в `README.md`).
 
 ## 4. Локальный запуск для разработки (опционально)
 
@@ -46,7 +51,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Сайт: http://127.0.0.1:5000. Локальный сервер запускается без Apache-авторизации.
+Сайт: http://127.0.0.1:5000. Локальный сервер запускается без Apache-авторизации и HTTPS.
 
 ## 5. Работа с изменениями
 
@@ -66,4 +71,14 @@ git push
 docker compose up -d --build
 ```
 
-При открытии проекта в OpenCode он сам прочитает `AGENTS.md` из репозитория — там описаны команды и особенности проекта (Apache Basic Auth, Bash-скрипты, пересборка Docker).
+Проверка перед коммитом:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Те же проверки выполняются в GitHub Actions (`.github/workflows/ci.yml`).
+
+При открытии проекта в OpenCode он сам прочитает `AGENTS.md` из репозитория — там описаны команды и особенности проекта (Apache Basic Auth + HTTPS, Bash-скрипты, пересборка Docker).

@@ -1,6 +1,6 @@
 # it-class
 
-Веб-проект на Python (Flask), размещаемый под веб-сервером Apache (mod_wsgi) в Docker с авторизацией пользователей средствами Apache (HTTP Basic Auth).
+Веб-проект на Python (Flask), размещаемый под веб-сервером Apache (mod_wsgi) в Docker с авторизацией пользователей средствами Apache (HTTP Basic Auth). Доступ по умолчанию защищён HTTPS (TLS-терминация на Apache), чтобы логин и пароль Basic Auth не передавались в открытом виде.
 
 На главной странице — заголовок и сетка 3×3 с кнопками. Каждая кнопка запускает свой bash-скрипт на сервере, а результат выводится во всплывающем окне.
 
@@ -14,25 +14,31 @@
 ```text
 app/
   __init__.py             # фабрика create_app(), маршруты /, /health, /api/run/<id>
-  script_catalog.py       # список 9 скриптов (id, название, файл)
+  script_catalog.py       # список 9 скриптов (id, название, файл), таймаут и лимит вывода
   templates/index.html    # страница с сеткой 3×3 и модальным окном вывода
   static/css/style.css    # стили страницы и сетки
   static/js/app.js        # запуск скрипта по кнопке и показ вывода
 scripts/                  # 9 bash-скриптов (01_hello.sh ... 09_json_output.sh)
+tests/test_app.py         # автотесты (pytest)
 wsgi.py                   # WSGI-точка входа для Apache mod_wsgi (переменная application)
 main.py                   # локальный запуск Flask-сервера для разработки
-docker/apache.conf        # виртуальный хост Apache + Basic Auth
-docker/entrypoint.sh      # генерация .htpasswd из переменных окружения при старте
-docker/healthcheck.py     # healthcheck контейнера с Basic Auth
-Dockerfile                # образ: Python 3.11 + Apache 2.4 + mod_wsgi
-docker-compose.yml        # запуск контейнера
-requirements.txt          # зависимости Python
+docker/apache.conf        # HTTP-виртуальный хост Apache (порт 80)
+docker/apache-ssl.conf    # HTTPS-виртуальный хост Apache (порт 443, TLS)
+docker/wsgi.conf          # WSGIDaemonProcess и Basic Auth для каталогов /app и /app/app/static
+docker/entrypoint.sh      # генерация .htpasswd, TLS-сертификата и редиректа HTTP→HTTPS
+docker/healthcheck.py     # healthcheck контейнера с Basic Auth (HTTP или HTTPS)
+Dockerfile                # образ: Python 3.11 + Apache 2.4 + mod_wsgi + OpenSSL
+docker-compose.yml        # запуск контейнера (HTTP 8080 и HTTPS 8443)
+requirements.txt          # зависимости Python (Flask и транзитивные пакеты зафиксированы)
+requirements-dev.txt      # зависимости для разработки и CI (pytest, ruff)
+pyproject.toml            # настройки pytest и ruff
+.github/workflows/ci.yml  # CI: ruff check + pytest на каждый push/PR
 .env.example              # пример переменных окружения
 ```
 
 ## Локальный запуск (разработка)
 
-Виртуальное окружение `.venv` уже создано в корне проекта. Если его нужно пересоздать:
+Виртуальное окружение `.venv` создаётся в корне проекта:
 
 ```powershell
 python -m venv .venv
@@ -57,9 +63,9 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 .\.venv\Scripts\python.exe main.py
 ```
 
-Сайт будет доступен по адресу http://127.0.0.1:5000. В локальном режиме разработки авторизация Apache не действует — она включается только в Docker-контейнере под Apache.
+Сайт будет доступен по адресу http://127.0.0.1:5000. В локальном режиме разработки авторизация Apache и HTTPS не действуют — они включаются только в Docker-контейнере под Apache.
 
-## Запуск в Docker (Apache + mod_wsgi + авторизация)
+## Запуск в Docker (Apache + mod_wsgi + HTTPS + авторизация)
 
 Сборка образа и запуск:
 
@@ -67,42 +73,114 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 docker compose up -d --build
 ```
 
-Сайт будет доступен по адресу http://localhost:8080. Внутри контейнера Apache слушает порт 80.
+Сайт будет доступен по адресу **https://localhost:8443**. Внутри контейнера Apache слушает порты 80 и 443. HTTP-порт http://localhost:8080 перенаправляет на HTTPS.
 
-### Авторизация
+По умолчанию при первом старте контейнер сам генерирует самоподписанный сертификат (`localhost`) в `/etc/apache2/ssl/`, поэтому браузер покажет предупреждение о недоверенном сертификате — это ожидаемо для локального запуска. Для реального сайта смонтируйте настоящий сертификат (см. ниже).
 
-Доступ ко всем страницам, статике и API закрыт HTTP Basic Auth Apache (`AuthUserFile /etc/apache2/.htpasswd`). Файл `.htpasswd` создаётся при старте контейнера из переменных окружения.
+### Авторизация и HTTPS
+
+Доступ ко всем страницам, статике, API и `/health` закрыт HTTP Basic Auth Apache (`AuthUserFile /etc/apache2/.htpasswd`). Файл `.htpasswd` создаётся при старте контейнера из переменных окружения. Трафик с логином и паролем идёт по HTTPS; HTTP перенаправляется на HTTPS.
 
 По умолчанию (если переменные не заданы):
 
 - логин: `admin`
 - пароль: `changeme`
 
-Чтобы задать свои данные, скопируйте `.env.example` в `.env` и измените значения, затем пересоздайте контейнер:
+Чтобы задать свои данные и параметры, скопируйте `.env.example` в `.env` и измените значения, затем пересоздайте контейнер:
 
 ```powershell
 Copy-Item .env.example .env
-# отредактируйте .env: APP_PORT, BASIC_AUTH_USER, BASIC_AUTH_PASSWORD
+# отредактируйте .env: APP_PORT, APP_HTTPS_PORT, BASIC_AUTH_USER, BASIC_AUTH_PASSWORD,
+# TLS_SELF_SIGNED, HTTPS_REDIRECT
 docker compose up -d --build
 ```
 
-Файл `.env` добавлен в `.gitignore`. Для реального сайта используйте HTTPS, так как Basic Auth передаёт пароль в Base64.
+Переменные окружения:
+
+- `APP_PORT` — внешний HTTP-порт (по умолчанию `8080`), обычно только для редиректа на HTTPS
+- `APP_HTTPS_PORT` — внешний HTTPS-порт (по умолчанию `8443`)
+- `BASIC_AUTH_USER`, `BASIC_AUTH_PASSWORD` — логин и пароль Basic Auth (по умолчанию `admin` / `changeme`)
+- `TLS_SELF_SIGNED` — `true` (по умолчанию) разрешает сгенерировать самоподписанный сертификат, если свой не смонтирован; `false` отключает генерацию (без смонтированного сертификата HTTPS не включится, и контейнер продолжит работать только по HTTP)
+- `HTTPS_REDIRECT` — `true` (по умолчанию) включает перенаправление HTTP → HTTPS; `false` оставляет HTTP-доступ
+
+Файл `.env` добавлен в `.gitignore`.
+
+#### Свой сертификат для продакшена
+
+Положите сертификат и закрытый ключ в каталог `certs/` (например, `certs/fullchain.pem` и `certs/privkey.pem`) и создайте `docker-compose.override.yml`:
+
+```yaml
+services:
+  web:
+    volumes:
+      - ./certs/fullchain.pem:/etc/apache2/ssl/server.crt:ro
+      - ./certs/privkey.pem:/etc/apache2/ssl/server.key:ro
+```
+
+После `docker compose up -d --build` контейнер использует смонтированный сертификат вместо самоподписанного. Для продакшена также задайте `APP_HTTPS_PORT=443` (и при необходимости `APP_PORT=80`) в `.env`.
 
 ### Полезные команды
 
-- Изменить внешний порт: переменная `APP_PORT` в `.env` или `$env:APP_PORT=80; docker compose up -d`.
+- Изменить внешние порты: переменные `APP_PORT` и `APP_HTTPS_PORT` в `.env` или `$env:APP_HTTPS_PORT=443; docker compose up -d`
 - Логи: `docker compose logs -f web`
 - Статус и healthcheck (`/health`): `docker compose ps`
 - Остановка: `docker compose down`
+- Проверка API (самоподписанный сертификат): `curl.exe -k -u admin:changeme -X POST -H "X-Requested-With: XMLHttpRequest" https://localhost:8443/api/run/script-1`
 
 После изменения кода, шаблонов, статики или скриптов образ нужно пересобрать (`docker compose up -d --build`), так как файлы копируются в образ, а не монтируются томом.
 
+## Доступ с другого компьютера
+
+Контейнер публикует порты на всех сетевых интерфейсах (`0.0.0.0`), поэтому сайт доступен с других компьютеров в той же локальной сети (или через VPN).
+
+1. Узнайте IP-адрес компьютера, на котором запущен Docker:
+
+   ```powershell
+   ipconfig
+   # или только IPv4-адреса:
+   Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object InterfaceAlias, IPAddress
+   ```
+
+   Например, для адреса `192.168.200.2`:
+
+   - **HTTPS:** https://192.168.200.2:8443
+   - **HTTP:** http://192.168.200.2:8080 — перенаправит на HTTPS
+
+2. Войдите под логином и паролем Basic Auth (`admin` / `changeme` по умолчанию или значения из `.env`).
+
+3. При использовании самоподписанного сертификата браузер покажет предупреждение — нужно принять исключение («Дополнительно» → «Перейти на сайт»). Для продакшена смонтируйте настоящий сертификат (см. раздел выше).
+
+4. Если сайт не открывается с другого компьютера, разрешите входящие подключения в брандмауэре Windows (PowerShell от имени администратора):
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "it-class HTTPS" -Direction Inbound -Protocol TCP -LocalPort 8443 -Action Allow
+   New-NetFirewallRule -DisplayName "it-class HTTP" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow
+   ```
+
+Проверить доступность с самого хоста можно командой:
+
+```powershell
+curl.exe -k -u admin:changeme https://192.168.200.2:8443/health
+```
+
+Ожидаемый ответ: `{"status":"ok"}`.
+
 ## Скрипты
 
-Сетка 3×3 формируется из списка `SCRIPTS` в `app/script_catalog.py` (9 элементов). Кнопка отправляет `POST /api/run/<id>`, backend запускает соответствующий `.sh`-файл из `scripts/` через `bash` (таймаут 10 с) и возвращает JSON с полем `output`, который показывается в модальном окне.
+Сетка 3×3 формируется из списка `SCRIPTS` в `app/script_catalog.py` (9 элементов). Кнопка отправляет `POST /api/run/<id>` с заголовком `X-Requested-With: XMLHttpRequest` (защита от межсайтовых POST-запросов), backend запускает соответствующий `.sh`-файл из `scripts/` через `bash` (таймаут 10 с, при превышении завершается всё дерево процессов) и возвращает JSON с полем `output`, который показывается в модальном окне. Вывод ограничен `SCRIPT_MAX_OUTPUT_CHARS` (20 000 символов). Скрипты получают урезанное окружение без логина и пароля Basic Auth.
 
 Чтобы изменить поведение кнопки, отредактируйте соответствующий файл в `scripts/` (или укажите другой файл и название в `app/script_catalog.py`). Скрипты должны быть в кодировке UTF-8 и с переводами строк LF. В Docker bash устанавливается в образ; при локальном запуске на Windows backend сам находит Git Bash, либо используйте переменную `BASH_BIN` с полным путём к `bash.exe`.
 
+## Разработка, тесты и линтер
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Те же проверки запускаются в GitHub Actions (`.github/workflows/ci.yml`) при каждом push и pull request.
+
 ## Зависимости
 
-Все Python-зависимости приложения фиксируются в `requirements.txt`. После добавления или изменения пакетов обновляйте этот файл. `mod_wsgi` в `requirements.txt` не входит: он собирается и устанавливается в Docker-образе (см. `Dockerfile`).
+Все Python-зависимости приложения, включая транзитивные пакеты Flask, зафиксированы в `requirements.txt`. После добавления или изменения пакетов обновляйте этот файл. `mod_wsgi` в `requirements.txt` не входит: он собирается и устанавливается в Docker-образе (см. `Dockerfile`).

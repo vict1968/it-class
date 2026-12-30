@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         apache2-utils \
         bash \
         build-essential \
+        openssl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -23,8 +24,11 @@ RUN pip install --no-cache-dir -r requirements.txt mod_wsgi==6.1.2 \
     && a2enmod wsgi
 
 COPY docker/apache.conf /etc/apache2/sites-available/it-class.conf
+COPY docker/apache-ssl.conf /etc/apache2/sites-available/it-class-ssl.conf
+COPY docker/wsgi.conf /etc/apache2/conf-available/it-class-wsgi.conf
 RUN echo "ServerName localhost" > /etc/apache2/conf-available/servername.conf \
     && a2enconf servername \
+    && a2enconf it-class-wsgi \
     && a2dissite 000-default.conf \
     && a2ensite it-class.conf
 
@@ -34,7 +38,7 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 
 COPY . .
 
-EXPOSE 80
+EXPOSE 80 443
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD python /usr/local/bin/healthcheck.py || exit 1

@@ -6,6 +6,10 @@ services:
     environment:
       BASIC_AUTH_USER: "${BASIC_AUTH_USER:-admin}"
       BASIC_AUTH_PASSWORD: "${BASIC_AUTH_PASSWORD:-changeme}"
+      HTTPS_PUBLIC_PORT: "${APP_HTTPS_PORT:-8443}"
+      HTTPS_REDIRECT: "${HTTPS_REDIRECT:-true}"
+      TLS_SELF_SIGNED: "${TLS_SELF_SIGNED:-true}"
     ports:
       - "${APP_PORT:-8080}:80"
+      - "${APP_HTTPS_PORT:-8443}:443"
     restart: unless-stopped
