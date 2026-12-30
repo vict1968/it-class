@@ -3,42 +3,39 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>it-class</title>
+    <title>Состояние класса</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
     <header class="site-header">
-        <h1>it-class</h1>
-        <p>Нажмите кнопку в ячейке, чтобы выполнить скрипт</p>
+        <h1>Состояние класса</h1>
     </header>
 
     <main class="page">
-        <section class="script-grid" aria-label="Скрипты">
-            {% for script in scripts %}
-            <div class="grid-cell">
-                <button
-                    type="button"
-                    class="script-button"
-                    data-script-id="{{ script.id }}"
-                    data-script-title="{{ script.title }}"
-                >
-                    {{ script.title }}
-                </button>
-            </div>
-            {% endfor %}
+        <section class="workspace">
+            <section class="output-panel" aria-label="Вывод скрипта">
+                <div class="output-panel__header">
+                    <h2 id="output-title">Вывод скрипта</h2>
+                </div>
+                <pre class="output-panel__content" id="output-content" aria-live="polite">Нажмите кнопку справа, чтобы выполнить скрипт.</pre>
+            </section>
+
+            <aside class="sidebar" aria-label="Скрипты">
+                <nav class="script-list">
+                    {% for script in scripts %}
+                    <button
+                        type="button"
+                        class="script-button"
+                        data-script-id="{{ script.id }}"
+                        data-script-title="{{ script.title }}"
+                    >
+                        {{ script.title }}
+                    </button>
+                    {% endfor %}
+                </nav>
+            </aside>
         </section>
     </main>
-
-    <div class="modal" id="output-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div class="modal__backdrop" data-close-modal></div>
-        <div class="modal__dialog" tabindex="-1">
-            <div class="modal__header">
-                <h2 id="modal-title">Вывод скрипта</h2>
-                <button type="button" class="modal__close" data-close-modal aria-label="Закрыть">&times;</button>
-            </div>
-            <pre class="modal__output" id="modal-output"></pre>
-        </div>
-    </div>
 
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>

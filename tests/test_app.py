@@ -20,6 +20,9 @@ def test_index_renders_nine_buttons(client):
     response = client.get("/")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
+    assert "Состояние класса" in html
+    assert 'class="workspace"' in html
+    assert 'id="output-content"' in html
     assert html.count('class="script-button"') == 9
     for script in SCRIPTS:
         assert script["title"] in html

@@ -10,13 +10,13 @@
 
 ## UI and scripts
 
-- Home page has a 3×3 CSS grid of 9 buttons built from `SCRIPTS` in `app/script_catalog.py`; keep exactly 9 entries for a 3×3 layout.
+- Home page is titled «Состояние класса» and split horizontally: left output panel takes 3/4 width, right sidebar with 9 buttons stacked vertically takes 1/4 width; buttons are built from `SCRIPTS` in `app/script_catalog.py`, keep exactly 9 entries.
 - Each script is a standalone bash file in `scripts/*.sh` run via `bash <script>` with `cwd` = project root, 10 s timeout (`SCRIPT_TIMEOUT_SECONDS`); on timeout the whole process group/tree is terminated and JSON with `ok=false` is returned.
 - Scripts receive a minimal allowlisted environment (`build_script_env()`), never `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD`; output is truncated to `SCRIPT_MAX_OUTPUT_CHARS` (20 000 chars).
 - Only whitelisted ids from `script_catalog.py` are allowed (no path traversal).
 - `find_bash()` in `app/__init__.py` resolves bash: `BASH_BIN` env -> on Windows Git Bash (`C:\Program Files\Git\bin\bash.exe`) before `shutil.which("bash")`, because `which` returns the broken WSL stub in `System32`; Docker installs `bash` explicitly.
 - Scripts must stay UTF-8 with LF line endings; keep exactly 9 `.sh` files matching the catalog entries.
-- Frontend JS (`app/static/js/app.js`) POSTs to `/api/run/<id>` with `X-Requested-With: XMLHttpRequest` and shows output in a modal (`#output-modal`); all text is inserted with `textContent`. Modal traps focus, restores focus on close, and aborts in-flight requests on close/switch.
+- Frontend JS (`app/static/js/app.js`) POSTs to `/api/run/<id>` with `X-Requested-With: XMLHttpRequest` and shows output in the left panel (`#output-content`, title in `#output-title`); all text is inserted with `textContent`. In-flight requests are aborted on switch; the page auto-reloads every 60 s (`AUTO_REFRESH_MS`).
 
 ## Authentication and HTTPS (Apache layer)
 
