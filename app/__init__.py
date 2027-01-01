@@ -4,8 +4,10 @@ import signal
 import subprocess
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request
 
+from .classroom_catalog import BUILDINGS, ROOM_NUMBERS
+from .classroom_catalog import TITLE as HOME_TITLE
 from .script_catalog import (
     BASE_DIR,
     SCRIPT_MAX_OUTPUT_CHARS,
@@ -109,7 +111,17 @@ def create_app() -> Flask:
 
     @app.get("/")
     def index():
-        return render_template("index.html", scripts=SCRIPTS)
+        return render_template(
+            "index.html",
+            title=HOME_TITLE,
+            buildings=BUILDINGS,
+        )
+
+    @app.get("/class/<room>")
+    def classroom(room: str):
+        if room not in ROOM_NUMBERS:
+            abort(404)
+        return render_template("classroom.html", room=room, scripts=SCRIPTS)
 
     @app.get("/health")
     def health():

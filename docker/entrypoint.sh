@@ -27,10 +27,11 @@ RewriteCond %{REQUEST_URI} !^/\$
 RewriteCond %{REQUEST_URI} !^/health\$
 RewriteCond %{REQUEST_URI} !^/api/
 RewriteCond %{REQUEST_URI} !^/static/
+RewriteCond %{REQUEST_URI} !^/class/
 RewriteRule ^/(.*)\$ ${ZABBIX_UPSTREAM}/\$1 [P,L,QSA]
 ProxyPassReverse / ${ZABBIX_UPSTREAM}/
 
-<LocationMatch "^(?!/\$|/health\$|/api/|/static/).+">
+<LocationMatch "^(?!/\$|/health\$|/api/|/static/|/class/).+">
     AuthType Basic
     AuthName "it-class"
     AuthUserFile /etc/apache2/.htpasswd
