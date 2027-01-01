@@ -10,7 +10,7 @@
             <h2>{{ building.name }}</h2>
             <div class="room-grid">
                 {% for room in building.rooms %}
-                <a class="room-button" href="{{ url_for('classroom', room=room) }}">{{ room }}</a>
+                <a class="room-button" href="{{ url_for('classroom', building=building.number, room=room) }}">{{ room }}</a>
                 {% endfor %}
             </div>
         </section>

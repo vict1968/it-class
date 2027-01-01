@@ -6,7 +6,7 @@ from pathlib import Path
 
 from flask import Flask, abort, jsonify, render_template, request
 
-from .classroom_catalog import BUILDINGS, ROOM_NUMBERS
+from .classroom_catalog import BUILDINGS, CLASSROOMS
 from .classroom_catalog import TITLE as HOME_TITLE
 from .script_catalog import (
     BASE_DIR,
@@ -117,11 +117,20 @@ def create_app() -> Flask:
             buildings=BUILDINGS,
         )
 
-    @app.get("/class/<room>")
-    def classroom(room: str):
-        if room not in ROOM_NUMBERS:
+    @app.get("/class/<int:building>/<int:room>")
+    def classroom(building: int, room: int):
+        if (building, room) not in CLASSROOMS:
             abort(404)
-        return render_template("classroom.html", room=room, scripts=SCRIPTS)
+        building_name = next(
+            item["name"] for item in BUILDINGS if item["number"] == building
+        )
+        return render_template(
+            "classroom.html",
+            building=building,
+            building_name=building_name,
+            room=room,
+            scripts=SCRIPTS,
+        )
 
     @app.get("/health")
     def health():

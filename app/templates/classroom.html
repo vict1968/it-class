@@ -4,7 +4,7 @@
 {% block heading %}СОСТОЯНИЕ КЛАССА {{ room }}{% endblock %}
 
 {% block content %}
-    <main class="page">
+    <main class="page" data-building="{{ building }}" data-room="{{ room }}">
         <section class="workspace">
             <section class="output-panel" aria-label="Дашборд Zabbix">
                 <iframe
